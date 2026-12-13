@@ -23,6 +23,8 @@ UNTITLED = "(無題)"
 ALLOWED_SCHEMES = ("http", "https")
 
 _WS_RE = re.compile(r"\s+")
+# Characters that must not reach the browser's command line unescaped
+_UNSAFE_LINK_CHARS_RE = re.compile(r'[\x00-\x20\x7f"<>`]')
 _DECL_RE = re.compile(rb"""^\s*<\?xml[^>]*?(\s+encoding\s*=\s*["']([A-Za-z0-9._-]+)["'])""")
 # Encodings supported natively by expat (normalized codec names)
 _EXPAT_CODECS = {"utf-8", "utf-16", "utf-16-le", "utf-16-be", "ascii", "latin-1", "iso8859-1"}
@@ -115,7 +117,9 @@ def _abs_link(base: str, link: str) -> str:
     parsed = urlparse(absolute)
     if parsed.scheme.lower() not in ALLOWED_SCHEMES or not parsed.netloc:
         return ""
-    return absolute
+    # The link is handed to the URL handler's command line (e.g. `browser.exe "%1"`),
+    # so percent-encode spaces, quotes and control characters to keep it one argument.
+    return _UNSAFE_LINK_CHARS_RE.sub(lambda m: f"%{ord(m.group()):02X}", absolute)
 
 
 def _parse_rss2(root: ET.Element, url: str):

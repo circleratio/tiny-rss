@@ -1,6 +1,7 @@
 import io
 import unittest
 import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -20,13 +21,13 @@ class FakeResponse(io.BytesIO):
 
 class FetchTest(unittest.TestCase):
     def test_returns_body_and_sends_user_agent(self):
-        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(b"<rss/>")) as m:
+        with mock.patch.object(fetcher._opener, "open", return_value=FakeResponse(b"<rss/>")) as m:
             self.assertEqual(fetcher.fetch("https://a.example/"), b"<rss/>")
         req = m.call_args.args[0]
         self.assertEqual(req.get_header("User-agent"), fetcher.USER_AGENT)
 
     def assert_fetch_error(self, exc, expected):
-        with mock.patch("urllib.request.urlopen", side_effect=exc):
+        with mock.patch.object(fetcher._opener, "open", side_effect=exc):
             with self.assertRaises(FeedFetchError) as cm:
                 fetcher.fetch("https://a.example/")
         self.assertIn(expected, str(cm.exception))
@@ -38,11 +39,38 @@ class FetchTest(unittest.TestCase):
     def test_url_error(self):
         self.assert_fetch_error(urllib.error.URLError("name resolution failed"), "接続できません")
 
+    def test_body_over_limit_is_rejected(self):
+        with mock.patch.object(fetcher, "MAX_BYTES", 10):
+            with mock.patch.object(fetcher._opener, "open", return_value=FakeResponse(b"x" * 11)):
+                with self.assertRaises(FeedFetchError) as cm:
+                    fetcher.fetch("https://a.example/")
+        self.assertIn("大きすぎます", str(cm.exception))
+
+    def test_body_at_limit_is_accepted(self):
+        with mock.patch.object(fetcher, "MAX_BYTES", 10):
+            with mock.patch.object(fetcher._opener, "open", return_value=FakeResponse(b"x" * 10)):
+                self.assertEqual(fetcher.fetch("https://a.example/"), b"x" * 10)
+
     def test_timeout(self):
         self.assert_fetch_error(TimeoutError(), "タイムアウト")
 
     def test_timeout_wrapped_in_url_error(self):
         self.assert_fetch_error(urllib.error.URLError(TimeoutError()), "タイムアウト")
+
+
+class RedirectTest(unittest.TestCase):
+    def redirect(self, newurl):
+        handler = fetcher._WebOnlyRedirectHandler()
+        req = urllib.request.Request("https://a.example/feed")
+        return handler.redirect_request(req, None, 302, "Found", {}, newurl)
+
+    def test_web_redirect_is_followed(self):
+        self.assertEqual(self.redirect("https://b.example/feed").full_url, "https://b.example/feed")
+
+    def test_non_web_redirect_is_refused(self):
+        for url in ("ftp://files.example/feed", "file:///C:/feed.xml"):
+            with self.subTest(url=url), self.assertRaises(urllib.error.URLError):
+                self.redirect(url)
 
 
 class FetchAllTest(unittest.TestCase):

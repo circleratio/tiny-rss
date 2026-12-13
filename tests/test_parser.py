@@ -124,6 +124,19 @@ class ParseErrorTest(unittest.TestCase):
         self.assertEqual(result[0], "https://h.example/\\\\attacker.example\\share\\x.exe")
         self.assertEqual(result[1:], ["https://ok.example/a", "HTTP://ok.example/b"])
 
+    def test_unsafe_link_characters_are_percent_encoded(self):
+        data = (
+            '<rss version="2.0"><channel><title>T</title>'
+            '<item><title>t</title><link>https://ok.example/a b&quot; --x&lt;y&gt;`</link></item>'
+            '<item><title>t</title><link>https://ok.example/%E3%81%82?q=1&amp;r=2</link></item>'
+            "</channel></rss>"
+        ).encode()
+        feed = parse_feed(data, "https://h.example/rss")
+        self.assertEqual(
+            [a.link for a in feed.articles],
+            ["https://ok.example/a%20b%22%20--x%3Cy%3E%60", "https://ok.example/%E3%81%82?q=1&r=2"],
+        )
+
     def test_missing_feed_title_uses_hostname(self):
         data = b'<rss version="2.0"><channel><item><link>https://h.example/1</link></item></channel></rss>'
         feed = parse_feed(data, "https://h.example/rss")
