@@ -262,7 +262,7 @@ class App:
 - タブ: `ttk.Notebook` に分類ごとのページ（Frame）を追加し、ページごとに Treeview と縦スクロールバーを置く（タブを行き来してもスクロール位置が保たれる）。タブの状態は内部クラス `_Tab`（`name`・`tree`・`articles`・`visible`）で持ち、`App.tabs: list[_Tab]` に分類の順で並べる。選択中のタブは `notebook.index("current")` で求める。
   - タブは取得結果を受け取るたびに作り直す（全ページを破棄して `articles_by_category` の結果から作成）。作り直す前に選んでいたタブの分類名を覚えておき、同じ名前のタブがあればそれを、無ければ先頭を選ぶ。
   - `ConfigError`・有効URL 0件のときはタブを置かない（ステータスバーにメッセージを出す）。タブが無い間、一覧に対する操作は何もしない。
-  - キーでの切り替えは Treeview の `<Tab>` / `<Shift-Tab>` に `switch_tab(±1)` をバインドして行う。`switch_tab` は `(現在の番号 + delta) % タブ数` のタブを `notebook.select` で選び（端では循環）、`"break"` を返して Tk 既定のフォーカス移動（`all` の `<Tab>` バインド）を抑止する。タブが1つ以下なら何もしない。
+  - キーでの切り替えは Treeview の `<Tab>` / `<Shift-Tab>`、Treeview と Notebook の `<Right>` / `<Left>` に `switch_tab(±1)` をバインドして行う（Notebook の ←/→ は ttk 既定の切り替えを置き換え、端での循環を一覧と揃える。見出しのみの Treeview では ←/→ に既定の役割が無い）。`switch_tab` は `(現在の番号 + delta) % タブ数` のタブを `notebook.select` で選び（端では循環）、`"break"` を返して Tk 既定のフォーカス移動（`all` の `<Tab>` バインド）を抑止する。タブが1つ以下なら何もしない。
   - `notebook.enable_traversal()` は呼ばない（Ctrl+Tab／Ctrl+Shift+Tab を割り当てないため）。修飾キーの多いイベントにも `<Tab>` のバインドが一致してしまうので、Treeview の `<Control-Tab>` / `<Control-Shift-Tab>` には何もせず `"break"` を返すハンドラをバインドする。絞り込み欄のバインドは変えない（Tab・Shift+Tab は Tk 既定のフォーカス移動）。
   - `<<NotebookTabChanged>>` で `apply_filter` を呼び、切り替え先のタブを現在の絞り込み条件で描画し直す（他のタブで変わった既読状態も反映される）。あわせて、フォーカスが絞り込み欄に無ければ切り替え先の Treeview にフォーカスを移す（タブをクリックするとタブ自体にフォーカスが移り、スペースでのページ送りが効かなくなるため）。
   - 配色: `TNotebook` は背景 `BG`。`TNotebook.Tab` は通常 `SURFACE`、選択中 `SELECT_BG`、マウスが乗ったとき `ACTIVE`。
@@ -291,7 +291,7 @@ class App:
 | 未読のみ表示 | `BooleanVar`（初期値 `True`）の command | `apply_filter` |
 | 更新 | ボタン | `refresh_feeds` |
 | すべて既読にする | ボタン | 選択中のタブで表示中の全記事を `mark_read`（ブラウザは開かない）→ `apply_filter` |
-| タブ切り替え | クリック、Treeview の `<Tab>` / `<Shift-Tab>`（`switch_tab(±1)`）、`<<NotebookTabChanged>>` | `apply_filter`、絞り込み欄にフォーカスが無ければ Treeview にフォーカス |
+| タブ切り替え | クリック、Treeview の `<Tab>` / `<Shift-Tab>`、Treeview・Notebook の `<Right>` / `<Left>`（`switch_tab(±1)`）、`<<NotebookTabChanged>>` | `apply_filter`、絞り込み欄にフォーカスが無ければ Treeview にフォーカス |
 
 - 取り消し（`App.undo`）:
   - `ReadStore.undo()` が `None` なら、ステータスバーに「取り消す操作がありません」を表示して終わる。

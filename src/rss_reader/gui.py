@@ -157,6 +157,9 @@ class App:
         # Clicking the already selected tab leaves focus on the notebook itself
         self.notebook.bind("c", lambda _e: self._mark_all_read_key())
         self.notebook.bind("u", lambda _e: self.undo())
+        # Override the ttk default so the arrows behave the same as on the list
+        self.notebook.bind("<Left>", lambda _e: self.switch_tab(-1))
+        self.notebook.bind("<Right>", lambda _e: self.switch_tab(1))
         self.entry.bind("<Escape>", lambda _e: self._focus_list())
 
         self.menu = tk.Menu(
@@ -206,6 +209,9 @@ class App:
         tree.bind("c", lambda _e: self._mark_all_read_key())
         tree.bind("<Tab>", lambda _e: self.switch_tab(1))
         tree.bind("<Shift-Tab>", lambda _e: self.switch_tab(-1))
+        # Left/Right are unused by a flat Treeview; let them switch tabs too
+        tree.bind("<Left>", lambda _e: self.switch_tab(-1))
+        tree.bind("<Right>", lambda _e: self.switch_tab(1))
         # Ctrl+Tab would otherwise match the <Tab> binding above; leave it unassigned
         tree.bind("<Control-Tab>", lambda _e: "break")
         tree.bind("<Control-Shift-Tab>", lambda _e: "break")
