@@ -262,11 +262,11 @@ class App:
 - タブ: `ttk.Notebook` に分類ごとのページ（Frame）を追加し、ページごとに Treeview と縦スクロールバーを置く（タブを行き来してもスクロール位置が保たれる）。タブの状態は内部クラス `_Tab`（`name`・`tree`・`articles`・`visible`）で持ち、`App.tabs: list[_Tab]` に分類の順で並べる。選択中のタブは `notebook.index("current")` で求める。
   - タブは取得結果を受け取るたびに作り直す（全ページを破棄して `articles_by_category` の結果から作成）。作り直す前に選んでいたタブの分類名を覚えておき、同じ名前のタブがあればそれを、無ければ先頭を選ぶ。
   - `ConfigError`・有効URL 0件のときはタブを置かない（ステータスバーにメッセージを出す）。タブが無い間、一覧に対する操作は何もしない。
-  - キーでの切り替えは Treeview の `<Tab>` / `<Shift-Tab>`、Treeview と Notebook の `<Right>` / `<Left>` に `switch_tab(±1)` をバインドして行う（Notebook の ←/→ は ttk 既定の切り替えを置き換え、端での循環を一覧と揃える。見出しのみの Treeview では ←/→ に既定の役割が無い）。`switch_tab` は `(現在の番号 + delta) % タブ数` のタブを `notebook.select` で選び（端では循環）、`"break"` を返して Tk 既定のフォーカス移動（`all` の `<Tab>` バインド）を抑止する。タブが1つ以下なら何もしない。
+  - キーでの切り替えは Treeview の `<Tab>` / `<Shift-Tab>`、Treeview と Notebook の `<Right>` / `<Left>` と `l` / `h` に `switch_tab(±1)` をバインドして行う（Notebook の ←/→ は ttk 既定の切り替えを置き換え、端での循環を一覧と揃える。見出しのみの Treeview では ←/→ に既定の役割が無い）。`switch_tab` は `(現在の番号 + delta) % タブ数` のタブを `notebook.select` で選び（端では循環）、`"break"` を返して Tk 既定のフォーカス移動（`all` の `<Tab>` バインド）を抑止する。タブが1つ以下なら何もしない。
   - `notebook.enable_traversal()` は呼ばない（Ctrl+Tab／Ctrl+Shift+Tab を割り当てないため）。修飾キーの多いイベントにも `<Tab>` のバインドが一致してしまうので、Treeview の `<Control-Tab>` / `<Control-Shift-Tab>` には何もせず `"break"` を返すハンドラをバインドする。絞り込み欄のバインドは変えない（Tab・Shift+Tab は Tk 既定のフォーカス移動）。
   - `<<NotebookTabChanged>>` で `apply_filter` を呼び、切り替え先のタブを現在の絞り込み条件で描画し直す（他のタブで変わった既読状態も反映される）。あわせて、フォーカスが絞り込み欄に無ければ切り替え先の Treeview にフォーカスを移す（タブをクリックするとタブ自体にフォーカスが移り、スペースでのページ送りが効かなくなるため）。
   - 配色: `TNotebook` は背景 `BG`。`TNotebook.Tab` は通常 `SURFACE`、選択中 `SELECT_BG`、マウスが乗ったとき `ACTIVE`。
-- 起動時のフォーカスは Treeview に置く。スペース・BackSpace・j・k・r・u・c・Ctrl+r・Tab・Shift+Tab は Treeview にのみバインドし、絞り込み欄での入力を妨げない。絞り込み欄で Esc を押したときは選択中のタブの Treeview にフォーカスを移す。
+- 起動時のフォーカスは Treeview に置く。スペース・BackSpace・j・k・h・l・/・r・u・c・Ctrl+r・Tab・Shift+Tab は Treeview（h・l・/・u・c は Notebook にも）にのみバインドし、絞り込み欄での入力を妨げない。絞り込み欄で Esc を押したときは選択中のタブの Treeview にフォーカスを移す。
 - Treeview の各行の iid は表示中リストのインデックス、値として `Article` をタブごとの dict（`_Tab.visible`）で保持する。
 - `apply_filter` は選択中のタブだけを描画し直す。一覧に対する操作（クリック・Enter・j／k・r・Ctrl+r・u・c・右クリック・中クリック・スペース／BackSpace・すべて既読にする）は選択中のタブの Treeview と記事を対象とする。
 - 既読行は tag `read`（`foreground=READ_FG`）を付ける。
@@ -277,10 +277,12 @@ class App:
 |---|---|---|
 | 記事をクリック | `<ButtonRelease-1>`（`identify_region` が `cell` の行のみ。見出しや列境界は対象外） | `webbrowser.open(link)` → `mark_read` → その行に `read` tag を付与（「未読のみ表示」中は一覧を再描画） |
 | Enter キー | `<Return>` | `_act_on_selected(open_article)`: 選択中の記事をクリックと同様に開く |
-| j／k キー | Treeview の `j` / `k` | `move_selection(±1)`: 選択を1行下／上へ移し（端で止まる。未選択なら先頭行）、`see` で表示する。`"break"` を返す |
+| j／k キー、↓／↑ キー | Treeview の `j` / `k`、`<Down>` / `<Up>` | `move_selection(±1)`: 選択を1行下／上へ移し（端で止まる。未選択なら先頭行）、`see` で表示する。`"break"` を返し、↓／↑ では Treeview 既定の移動を置き換える |
+| ↓／↑ キー（タブにフォーカスがあるとき） | Notebook の `<Down>` / `<Up>` | `_move_selection_from_tabs(±1)`: `_focus_list` で Treeview にフォーカスを移してから `move_selection(±1)` |
 | r キー | Treeview の `r` | `_act_on_selected(mark_article_read)`: 選択中の記事を右クリックと同様に既読にする |
 | Ctrl+r キー | Treeview の `<Control-r>`（`r` より具体的なので `r` のバインドは呼ばれない） | `_mark_selected_unread`: 選択中の記事を未読に戻す。`"break"` を返す |
 | c キー | Treeview の `c`、Notebook の `c` | `mark_all_read`: 「すべて既読にする」ボタンと同じ。`"break"` を返す。選択中のタブをクリックし直した場合は `<<NotebookTabChanged>>` が発生せずフォーカスが Notebook に残るため、Notebook にもバインドする |
+| / キー | Treeview・Notebook の `/` | `focus_filter`: 絞り込み欄にフォーカスを移し、文字列を全選択してカーソルを末尾に置く。`"break"` を返す（`/` は Treeview に届いたイベントなので絞り込み欄には入力されない） |
 | u キー | Treeview の `u`、Notebook の `u` | `undo`: 直前の既読状態の変更を取り消す（下記）。`"break"` を返す。Notebook にもバインドする理由は c キーと同じ |
 | スペースキー | Treeview の `<space>` | `scroll_page(1)`: `yview_scroll(1, "pages")` の後、`yview()[0]` から求めた表示先頭行を選択・フォーカスする。`"break"` を返し既定の処理を抑止 |
 | BackSpace キー | Treeview の `<BackSpace>` | `scroll_page(-1)`: 1ページ前へ。以降は同上 |
@@ -291,7 +293,7 @@ class App:
 | 未読のみ表示 | `BooleanVar`（初期値 `True`）の command | `apply_filter` |
 | 更新 | ボタン | `refresh_feeds` |
 | すべて既読にする | ボタン | 選択中のタブで表示中の全記事を `mark_read`（ブラウザは開かない）→ `apply_filter` → 選択中のタブの Treeview にフォーカスを戻す（クリックでボタンにフォーカスが移り、←/→ などのキーが一覧に届かなくなるため） |
-| タブ切り替え | クリック、Treeview の `<Tab>` / `<Shift-Tab>`、Treeview・Notebook の `<Right>` / `<Left>`（`switch_tab(±1)`）、`<<NotebookTabChanged>>` | `apply_filter`、絞り込み欄にフォーカスが無ければ Treeview にフォーカス |
+| タブ切り替え | クリック、Treeview の `<Tab>` / `<Shift-Tab>`、Treeview・Notebook の `<Right>` / `<Left>`・`l` / `h`（`switch_tab(±1)`）、`<<NotebookTabChanged>>` | `apply_filter`、絞り込み欄にフォーカスが無ければ Treeview にフォーカス |
 
 - 取り消し（`App.undo`）:
   - `ReadStore.undo()` が `None` なら、ステータスバーに「取り消す操作がありません」を表示して終わる。

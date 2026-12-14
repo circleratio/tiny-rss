@@ -162,7 +162,13 @@ class App:
         # Override the ttk default so the arrows behave the same as on the list
         self.notebook.bind("<Left>", lambda _e: self.switch_tab(-1))
         self.notebook.bind("<Right>", lambda _e: self.switch_tab(1))
+        self.notebook.bind("h", lambda _e: self.switch_tab(-1))
+        self.notebook.bind("l", lambda _e: self.switch_tab(1))
+        # Up/Down on the tab row move the list selection and hand focus back to the list
+        self.notebook.bind("<Up>", lambda _e: self._move_selection_from_tabs(-1))
+        self.notebook.bind("<Down>", lambda _e: self._move_selection_from_tabs(1))
         self.entry.bind("<Escape>", lambda _e: self._focus_list())
+        self.notebook.bind("/", lambda _e: self.focus_filter())
 
         self.menu = tk.Menu(
             self.root,
@@ -204,6 +210,9 @@ class App:
         tree.bind("<BackSpace>", lambda _e: self.scroll_page(-1))
         tree.bind("j", lambda _e: self.move_selection(1))
         tree.bind("k", lambda _e: self.move_selection(-1))
+        # Replace the Treeview defaults so Up/Down behave exactly like j/k
+        tree.bind("<Down>", lambda _e: self.move_selection(1))
+        tree.bind("<Up>", lambda _e: self.move_selection(-1))
         tree.bind("r", lambda _e: self._mark_selected_read())
         # <Control-r> is more specific than "r", so Ctrl+r does not also mark read
         tree.bind("<Control-r>", lambda _e: self._mark_selected_unread())
@@ -214,6 +223,11 @@ class App:
         # Left/Right are unused by a flat Treeview; let them switch tabs too
         tree.bind("<Left>", lambda _e: self.switch_tab(-1))
         tree.bind("<Right>", lambda _e: self.switch_tab(1))
+        # vi-style h/l, same as Left/Right
+        tree.bind("h", lambda _e: self.switch_tab(-1))
+        tree.bind("l", lambda _e: self.switch_tab(1))
+        # vi-style search: jump to the filter entry
+        tree.bind("/", lambda _e: self.focus_filter())
         # Ctrl+Tab would otherwise match the <Tab> binding above; leave it unassigned
         tree.bind("<Control-Tab>", lambda _e: "break")
         tree.bind("<Control-Shift-Tab>", lambda _e: "break")
@@ -247,6 +261,13 @@ class App:
         tab = self._current()
         if tab is not None:
             tab.tree.focus_set()
+
+    def focus_filter(self) -> str:
+        """Focus the filter entry with its text selected, so typing replaces it."""
+        self.entry.focus_set()
+        self.entry.select_range(0, tk.END)
+        self.entry.icursor(tk.END)
+        return "break"  # keep "/" itself out of the entry
 
     def switch_tab(self, delta: int) -> str:
         """Select the next (1) or previous (-1) category tab, wrapping around."""
@@ -412,6 +433,10 @@ class App:
             index = 0
         self._select_row(tab, index)
         return "break"
+
+    def _move_selection_from_tabs(self, delta: int) -> str:
+        self._focus_list()
+        return self.move_selection(delta)
 
     def _select_row(self, tab: _Tab, index: int) -> None:
         children = tab.tree.get_children()
