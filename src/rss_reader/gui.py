@@ -140,7 +140,9 @@ class App:
             bar, text="未読のみ表示", variable=self.unread_only, command=self.apply_filter
         ).pack(side=tk.LEFT)
 
-        ttk.Button(bar, text="すべて既読にする", command=self.mark_all_read).pack(side=tk.RIGHT)
+        ttk.Button(bar, text="すべて既読にする", command=self._mark_all_read_button).pack(
+            side=tk.RIGHT
+        )
         self.refresh_button = ttk.Button(bar, text="更新", command=self.refresh_feeds)
         self.refresh_button.pack(side=tk.RIGHT, padx=(0, 6))
 
@@ -361,6 +363,11 @@ class App:
             return
         self.store.mark_read(a.link for a in tab.visible.values())
         self.apply_filter()
+
+    def _mark_all_read_button(self) -> None:
+        self.mark_all_read()
+        # Clicking the button focuses it, which would swallow the list's keys (←/→ etc.)
+        self._focus_list()
 
     def _mark_all_read_key(self) -> str:
         self.mark_all_read()

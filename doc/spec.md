@@ -290,7 +290,7 @@ class App:
 | 絞り込み入力 | `StringVar.trace_add("write")` | `apply_filter` |
 | 未読のみ表示 | `BooleanVar`（初期値 `True`）の command | `apply_filter` |
 | 更新 | ボタン | `refresh_feeds` |
-| すべて既読にする | ボタン | 選択中のタブで表示中の全記事を `mark_read`（ブラウザは開かない）→ `apply_filter` |
+| すべて既読にする | ボタン | 選択中のタブで表示中の全記事を `mark_read`（ブラウザは開かない）→ `apply_filter` → 選択中のタブの Treeview にフォーカスを戻す（クリックでボタンにフォーカスが移り、←/→ などのキーが一覧に届かなくなるため） |
 | タブ切り替え | クリック、Treeview の `<Tab>` / `<Shift-Tab>`、Treeview・Notebook の `<Right>` / `<Left>`（`switch_tab(±1)`）、`<<NotebookTabChanged>>` | `apply_filter`、絞り込み欄にフォーカスが無ければ Treeview にフォーカス |
 
 - 取り消し（`App.undo`）:
