@@ -288,6 +288,7 @@ class App:
 | BackSpace キー | Treeview の `<BackSpace>` | `scroll_page(-1)`: 1ページ前へ。以降は同上 |
 | 絞り込み欄で Esc | Entry の `<Escape>` | 記事一覧にフォーカスを移す |
 | 右クリック | `<Button-3>` | `mark_article_read`: ブラウザは開かずに `mark_read` → その行に `read` tag を付与（「未読のみ表示」中は一覧を再描画） |
+| ホイール | Treeview・縦スクロールバーの `<MouseWheel>` | `_focus_list`: 一覧にフォーカスを移す（ホイールだけではフォーカスが移らず、チェックボックス・ボタン・絞り込み欄にフォーカスが残っていると c などのキーが一覧に届かないため）。スクロール自体は Tk 既定の処理に任せる（`"break"` を返さない） |
 | 中クリック | `<Button-2>` | 行を選択し、メニュー「ブラウザで開く」「未読に戻す」を表示 |
 | 絞り込み入力 | `StringVar.trace_add("write")` | `apply_filter` |
 | 未読のみ表示 | `BooleanVar`（初期値 `True`）の command | `apply_filter` |

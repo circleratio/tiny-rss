@@ -205,6 +205,9 @@ class App:
         tree.bind("<Return>", self._on_return)
         tree.bind("<Button-3>", self._on_right_click)
         tree.bind("<Button-2>", self._on_middle_click)
+        # The wheel scrolls without moving focus; focus the list so its keys (c etc.) work
+        for widget in (tree, scroll):
+            widget.bind("<MouseWheel>", lambda _e: self._focus_list())
         # Bound on the list only, so Space/BackSpace still edit the filter entry
         tree.bind("<space>", lambda _e: self.scroll_page(1))
         tree.bind("<BackSpace>", lambda _e: self.scroll_page(-1))
